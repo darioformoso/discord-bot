@@ -48,12 +48,22 @@ class TranslatorBot(discord.Client):
         self.capture.start()
         self.caption_task = asyncio.create_task(self._caption_loop())
 
-        if GUILD_ID:
-            guild = discord.Object(id=int(GUILD_ID))
-            self.tree.copy_global_to(guild=guild)
-            await self.tree.sync(guild=guild)
-        else:
-            await self.tree.sync()
+        try:
+            if GUILD_ID:
+                guild = discord.Object(id=int(GUILD_ID))
+                self.tree.copy_global_to(guild=guild)
+                await self.tree.sync(guild=guild)
+                print(f"[discord] Slash commands synced to server {GUILD_ID}")
+            else:
+                await self.tree.sync()
+                print("[discord] Slash commands synced globally (can take up to an hour to appear)")
+        except discord.Forbidden:
+            print(
+                "[discord] Couldn't register slash commands (403 Forbidden).\n"
+                "  Fix: re-invite the bot with BOTH the 'bot' and 'applications.commands' scopes\n"
+                "  (Developer Portal > OAuth2 > URL Generator), and check that GUILD_ID in .env\n"
+                "  is the server you invited it to. The bot will keep running meanwhile."
+            )
 
     def _on_audio(self, samples, rate):
         # Runs on the capture thread.
