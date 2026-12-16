@@ -29,10 +29,14 @@ class TranslatorBot(discord.Client):
         super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)
         apps = os.getenv("CAPTURE_APPS", "").strip()
+        self.capture = None
         if apps:
-            from process_capture import ProcessCapture  # only needed in app mode
-            self.capture = ProcessCapture(apps.split(","))
-        else:
+            try:
+                from process_capture import ProcessCapture  # only needed in app mode
+                self.capture = ProcessCapture(apps.split(","))
+            except Exception as e:
+                print(f"[capture] Media-only capture unavailable ({e}). Falling back to all PC audio.")
+        if self.capture is None:
             self.capture = LoopbackCapture(os.getenv("CAPTURE_DEVICE"))
         self.transcriber = None
         self.voice_source = None

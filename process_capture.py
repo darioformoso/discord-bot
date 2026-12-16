@@ -15,12 +15,16 @@ import time
 
 import numpy as np
 import psutil
-from proctap import StreamConfig
+import proctap
 
-try:  # newer proc-tap versions
-    from proctap import ProcessAudioTap as ProcTap
-except ImportError:  # older versions
-    from proctap import ProcTap
+# proc-tap has renamed things between versions, so look the names up instead of assuming.
+ProcTap = getattr(proctap, "ProcessAudioTap", None) or getattr(proctap, "ProcTap", None)
+StreamConfig = getattr(proctap, "StreamConfig", None)
+if ProcTap is None:
+    raise ImportError(
+        "Couldn't find the capture class in proc-tap. It exports: "
+        + ", ".join(n for n in dir(proctap) if not n.startswith("_"))
+    )
 
 RATE = 48000
 BLOCK = RATE // 50                 # 20 ms of frames
@@ -133,7 +137,10 @@ class ProcessCapture:
                 with self._lock:
                     self._bufs[pid] = bytearray()
                 try:
-                    tap = ProcTap(pid, StreamConfig(), on_data=self._make_callback(pid))
+                    if StreamConfig is not None:
+                        tap = ProcTap(pid, StreamConfig(), on_data=self._make_callback(pid))
+                    else:
+                        tap = ProcTap(pid, on_data=self._make_callback(pid))
                     tap.start()
                     self._taps[pid] = tap
                     fmt = ""
