@@ -1,8 +1,11 @@
 """Discord bot that streams your PC's audio into a voice channel and posts live English captions."""
 import asyncio
+import math
 import os
+import time
 
 import discord
+import numpy as np
 from discord import app_commands
 from dotenv import load_dotenv
 
@@ -73,6 +76,12 @@ class TranslatorBot(discord.Client):
 
     def _on_audio(self, samples, rate):
         # Runs on the capture thread.
+        now = time.monotonic()
+        if now - getattr(self, "_last_level_log", 0) > 5:
+            self._last_level_log = now
+            rms = float(np.sqrt(np.mean((samples.astype(np.float32) / 32768) ** 2)))
+            sending = "sending to voice" if self.voice_source is not None else "not in voice"
+            print(f"[capture] level {rms:.4f} ({'silent' if rms < 0.001 else 'audio OK'}), {sending}")
         if self.voice_source is not None:
             self.voice_source.push(samples, rate)
         if self.caption_channel is not None and self.captions_on:
@@ -143,7 +152,7 @@ async def join(interaction: discord.Interaction, stream_audio: bool = True):
     bot.caption_channel = interaction.channel
     if stream_audio and not vc.is_playing():
         bot.voice_source = LivePCMSource()
-        vc.play(bot.voice_source)
+        vc.play(bot.voice_source, after=lambda e: print(f"[voice] stream stopped (error: {e})"))
     elif not stream_audio:
         vc.stop()
         bot.voice_source = None
@@ -153,6 +162,41 @@ async def join(interaction: discord.Interaction, stream_audio: bool = True):
     else:
         await interaction.followup.send(f"Joined **{channel.name}** (audio off, captions only)")
     await interaction.channel.send(f"🌐 Captions will appear here (source: `{bot.capture.device_name}`)")
+
+
+class _Beep(discord.AudioSource):
+    """2 seconds of a 440 Hz tone, to test the voice connection without any capture."""
+    def __init__(self):
+        self.n = 0
+    def read(self):
+        if self.n >= 100:
+            return b""
+        t = (np.arange(960) + self.n * 960) / 48000
+        tone = (0.3 * 32767 * np.sin(2 * math.pi * 440 * t)).astype(np.int16)
+        self.n += 1
+        return np.repeat(tone[:, None], 2, axis=1).tobytes()
+    def is_opus(self):
+        return False
+
+
+@bot.tree.command(description="Play a 2-second test tone in your voice channel")
+async def beep(interaction: discord.Interaction):
+    member = interaction.user
+    if not isinstance(member, discord.Member) or member.voice is None or member.voice.channel is None:
+        await interaction.response.send_message("Join a voice channel first.", ephemeral=True)
+        return
+    await interaction.response.defer(thinking=True)
+    vc = interaction.guild.voice_client
+    if vc is None:
+        vc = await member.voice.channel.connect()
+    vc.stop()
+    bot.voice_source = None
+    vc.play(_Beep(), after=lambda e: print(f"[voice] beep finished (error: {e})"))
+    perms = member.voice.channel.permissions_for(interaction.guild.me)
+    await interaction.followup.send(
+        f"🔔 Beeping for 2 seconds. Bot can speak here: **{'yes' if perms.speak else 'NO, give it Speak permission'}**. "
+        "Run /join again afterwards to resume streaming."
+    )
 
 
 @bot.tree.command(description="Stop streaming and leave the voice channel")
