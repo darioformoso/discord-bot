@@ -38,9 +38,20 @@ PC audio ──► loopback capture ──┬──► Discord voice channel (li
 | `/captions on:False` | Pauses captions (audio keeps streaming) |
 | `/leave` | Disconnects |
 
+## Capture only your media (not Discord or system sounds)
+
+By default the bot captures everything your speakers play. To capture just your media apps, give them their own audio output:
+
+1. Install [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (free) and restart.
+2. Open **Settings → System → Sound → Volume mixer**. Set the output of your media apps (browser, Spotify, VLC…) to **CABLE Input**. Leave Discord and everything else on your normal speakers.
+3. So you can still hear your media: open **Control Panel → Sound → Recording**, double-click **CABLE Output**, go to the **Listen** tab, tick **Listen to this device**, and choose your speakers or headphones.
+4. In `.env`, set `CAPTURE_DEVICE=CABLE` and restart the bot.
+
+Run `python audio_capture.py` to list device names. If you already have two outputs (for example, a headset for Discord and speakers for media), you don't need the cable: send media to one, then put part of its name in `CAPTURE_DEVICE`.
+
 ## Tips and troubleshooting
 
-- **Echo:** the bot captures *everything* your PC plays, including your friends' voices in Discord. To avoid sending them back into the call, set Discord's output to a different device (for example, headphones on a separate output), or just use `stream_audio:False`.
+- **Echo:** by default the bot captures *everything* your PC plays, including your friends' voices in Discord. The section above fixes that.
 - **CUDA / cuDNN errors:** make sure your NVIDIA driver is up to date. As a quick fallback, set `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE=int8` and `WHISPER_MODEL=small` in `.env`.
 - **"davey is not installed":** Discord now requires end-to-end encrypted voice (DAVE). Run `pip install -U "discord.py[voice]" davey`.
 - **No captions:** captions only appear for non-English speech by default. Set `SKIP_ENGLISH=false` to caption English too.

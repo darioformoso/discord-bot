@@ -25,7 +25,7 @@ class TranslatorBot(discord.Client):
     def __init__(self):
         super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)
-        self.capture = LoopbackCapture()
+        self.capture = LoopbackCapture(os.getenv("CAPTURE_DEVICE"))
         self.transcriber = None
         self.voice_source = None
         self.caption_channel = None

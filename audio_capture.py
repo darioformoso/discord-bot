@@ -25,11 +25,14 @@ class LoopbackCapture:
     shaped (frames, channels).
     """
 
-    def __init__(self):
+    def __init__(self, device_match: str | None = None):
+        """device_match: part of a device name to capture instead of the default speakers,
+        e.g. "CABLE" for VB-Audio Virtual Cable, or the name of a second output device."""
         self._listeners = []
         self._stop = threading.Event()
         self._thread = None
         self.device_name = None
+        self.device_match = (device_match or "").strip() or None
 
     def add_listener(self, fn):
         self._listeners.append(fn)
@@ -46,6 +49,20 @@ class LoopbackCapture:
 
     def _find_loopback(self, p):
         wasapi = p.get_host_api_info_by_type(pyaudio.paWASAPI)
+
+        if self.device_match:
+            m = self.device_match.lower()
+            # 1) Loopback of a specific output device (e.g. the output your media apps play to)
+            for lb in p.get_loopback_device_info_generator():
+                if m in lb["name"].lower():
+                    return lb
+            # 2) A regular input device, e.g. "CABLE Output (VB-Audio Virtual Cable)"
+            for d in list_wasapi_devices(p):
+                if d["maxInputChannels"] > 0 and not d.get("isLoopbackDevice") and m in d["name"].lower():
+                    return d
+            names = ", ".join(d["name"] for d in list_wasapi_devices(p))
+            raise RuntimeError(f"No audio device matching CAPTURE_DEVICE='{self.device_match}'. Found: {names}")
+
         speakers = p.get_device_info_by_index(wasapi["defaultOutputDevice"])
         if speakers.get("isLoopbackDevice"):
             return speakers
@@ -90,3 +107,25 @@ class LoopbackCapture:
                 stream.close()
         finally:
             p.terminate()
+
+
+def list_wasapi_devices(p):
+    wasapi = p.get_host_api_info_by_type(pyaudio.paWASAPI)
+    return [
+        p.get_device_info_by_index(i)
+        for i in range(p.get_device_count())
+        if p.get_device_info_by_index(i)["hostApi"] == wasapi["index"]
+    ]
+
+
+if __name__ == "__main__":
+    # Run `python audio_capture.py` to see which devices you can use for CAPTURE_DEVICE.
+    p = pyaudio.PyAudio()
+    try:
+        print("Devices you can put in CAPTURE_DEVICE (any part of the name works):\n")
+        for d in list_wasapi_devices(p):
+            if d["maxInputChannels"] > 0:
+                kind = "output (loopback)" if d.get("isLoopbackDevice") else "input"
+                print(f"  [{kind:17}] {d['name']}")
+    finally:
+        p.terminate()
