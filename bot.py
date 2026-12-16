@@ -170,11 +170,11 @@ async def join(interaction: discord.Interaction, stream_audio: bool = True):
 
 
 class _Beep(discord.AudioSource):
-    """2 seconds of a 440 Hz tone, to test the voice connection without any capture."""
+    """4 seconds of a 440 Hz tone, to test the voice connection without any capture."""
     def __init__(self):
         self.n = 0
     def read(self):
-        if self.n >= 100:
+        if self.n >= 200:
             return b""
         t = (np.arange(960) + self.n * 960) / 48000
         tone = (0.3 * 32767 * np.sin(2 * math.pi * 440 * t)).astype(np.int16)
@@ -184,7 +184,7 @@ class _Beep(discord.AudioSource):
         return False
 
 
-@bot.tree.command(description="Play a 2-second test tone in your voice channel")
+@bot.tree.command(description="Play a 4-second test tone in your voice channel")
 async def beep(interaction: discord.Interaction):
     member = interaction.user
     if not isinstance(member, discord.Member) or member.voice is None or member.voice.channel is None:
@@ -194,12 +194,13 @@ async def beep(interaction: discord.Interaction):
     vc = interaction.guild.voice_client
     if vc is None:
         vc = await member.voice.channel.connect()
+        await asyncio.sleep(1.5)  # let the encryption handshake settle before sending audio
     vc.stop()
     bot.voice_source = None
     vc.play(_Beep(), after=lambda e: print(f"[voice] beep finished (error: {e})"))
     perms = member.voice.channel.permissions_for(interaction.guild.me)
     await interaction.followup.send(
-        f"🔔 Beeping for 2 seconds. Bot can speak here: **{'yes' if perms.speak else 'NO, give it Speak permission'}**. "
+        f"🔔 Beeping for 4 seconds. Bot can speak here: **{'yes' if perms.speak else 'NO, give it Speak permission'}**. "
         "Run /join again afterwards to resume streaming."
     )
 
