@@ -224,6 +224,6 @@ if __name__ == "__main__":
     # DEBUG_VOICE=true in .env prints detailed voice connection logs (encryption handshake etc.)
     debug_voice = os.getenv("DEBUG_VOICE", "false").lower() == "true"
     if debug_voice:
-        for noisy in ("discord.http", "discord.gateway", "discord.client", "discord.state"):
+        for noisy in ("discord.http", "discord.client", "discord.state", "discord.webhook"):
             logging.getLogger(noisy).setLevel(logging.INFO)
     bot.run(TOKEN, log_level=logging.DEBUG if debug_voice else logging.INFO)
