@@ -1,5 +1,6 @@
 """Discord bot that streams your PC's audio into a voice channel and posts live English captions."""
 import asyncio
+import logging
 import math
 import os
 import time
@@ -220,4 +221,9 @@ async def captions(interaction: discord.Interaction, on: bool):
 
 
 if __name__ == "__main__":
-    bot.run(TOKEN)
+    # DEBUG_VOICE=true in .env prints detailed voice connection logs (encryption handshake etc.)
+    debug_voice = os.getenv("DEBUG_VOICE", "false").lower() == "true"
+    if debug_voice:
+        for noisy in ("discord.http", "discord.gateway", "discord.client", "discord.state"):
+            logging.getLogger(noisy).setLevel(logging.INFO)
+    bot.run(TOKEN, log_level=logging.DEBUG if debug_voice else logging.INFO)
