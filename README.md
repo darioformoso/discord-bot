@@ -40,18 +40,29 @@ PC audio ──► loopback capture ──┬──► Discord voice channel (li
 
 ## Capture only your media (not Discord or system sounds)
 
-By default the bot captures everything your speakers play. To capture just your media apps, give them their own audio output:
+**Recommended:** set this in `.env`:
 
-1. Install [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) (free) and restart.
-2. Open **Settings → System → Sound → Volume mixer**. Set the output of your media apps (browser, Spotify, VLC…) to **CABLE Input**. Leave Discord and everything else on your normal speakers.
-3. So you can still hear your media: open **Control Panel → Sound → Recording**, double-click **CABLE Output**, go to the **Listen** tab, tick **Listen to this device**, and choose your speakers or headphones.
-4. In `.env`, set `CAPTURE_DEVICE=CABLE` and restart the bot.
+```
+CAPTURE_APPS=media
+```
 
-Run `python audio_capture.py` to list device names. If you already have two outputs (for example, a headset for Discord and speakers for media), you don't need the cable: send media to one, then put part of its name in `CAPTURE_DEVICE`.
+The bot then follows Windows' media session, the same "now playing" info shown in the volume flyout and by apps like Wallpaper Engine. It captures **only the app that's playing media** and switches automatically when you switch from, say, YouTube to Spotify. It also posts the title when the song or video changes.
+
+Or pick fixed apps by their .exe names:
+
+```
+CAPTURE_APPS=chrome.exe,spotify.exe
+```
+
+Both modes capture audio from **only those apps**, using Windows' built-in per-app capture (Windows 10 version 2004 or newer, or Windows 11). Discord, game sounds and notifications are ignored. Apps opened after the bot starts are picked up within a few seconds.
+
+Common names: `chrome.exe`, `msedge.exe`, `firefox.exe`, `opera.exe`, `brave.exe`, `spotify.exe`, `vlc.exe`. To find another app's name, open Task Manager → **Details** tab.
+
+Leave `CAPTURE_APPS` empty to capture all PC audio. You can also set `CAPTURE_DEVICE` to capture one audio output device instead (run `python audio_capture.py` to list them).
 
 ## Tips and troubleshooting
 
-- **Echo:** by default the bot captures *everything* your PC plays, including your friends' voices in Discord. The section above fixes that.
+- **Echo:** by default the bot captures *everything* your PC plays, including your friends' voices in Discord. Set `CAPTURE_APPS` (above) to fix that.
 - **CUDA / cuDNN errors:** make sure your NVIDIA driver is up to date. As a quick fallback, set `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE=int8` and `WHISPER_MODEL=small` in `.env`.
 - **"davey is not installed":** Discord now requires end-to-end encrypted voice (DAVE). Run `pip install -U "discord.py[voice]" davey`.
 - **No captions:** captions only appear for non-English speech by default. Set `SKIP_ENGLISH=false` to caption English too.

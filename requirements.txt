@@ -2,6 +2,11 @@ discord.py[voice]>=2.7.1
 davey
 faster-whisper>=1.1
 PyAudioWPatch>=0.2.12
+proc-tap>=1.1
+psutil
+winrt-runtime
+winrt-Windows.Media.Control
+winrt-Windows.Foundation
 numpy
 python-dotenv
 # GPU libraries for faster-whisper on Windows (CUDA 12 + cuDNN 9)

@@ -25,7 +25,12 @@ class TranslatorBot(discord.Client):
     def __init__(self):
         super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)
-        self.capture = LoopbackCapture(os.getenv("CAPTURE_DEVICE"))
+        apps = os.getenv("CAPTURE_APPS", "").strip()
+        if apps:
+            from process_capture import ProcessCapture  # only needed in app mode
+            self.capture = ProcessCapture(apps.split(","))
+        else:
+            self.capture = LoopbackCapture(os.getenv("CAPTURE_DEVICE"))
         self.transcriber = None
         self.voice_source = None
         self.caption_channel = None
@@ -47,6 +52,7 @@ class TranslatorBot(discord.Client):
         self.capture.add_listener(self._on_audio)
         self.capture.start()
         self.caption_task = asyncio.create_task(self._caption_loop())
+        asyncio.create_task(self._now_playing_loop())
 
         try:
             if GUILD_ID:
@@ -71,6 +77,19 @@ class TranslatorBot(discord.Client):
             self.voice_source.push(samples, rate)
         if self.caption_channel is not None and self.captions_on:
             self.transcriber.push(samples, rate)
+
+    async def _now_playing_loop(self):
+        # In media mode, post the song/video title whenever it changes.
+        last = None
+        while True:
+            await asyncio.sleep(2)
+            title = getattr(self.capture, "now_playing", None)
+            if title and title != last and self.caption_channel is not None:
+                last = title
+                try:
+                    await self.caption_channel.send(f"🎵 **Now playing:** {title}"[:2000])
+                except discord.HTTPException:
+                    pass
 
     async def _caption_loop(self):
         loop = asyncio.get_running_loop()
