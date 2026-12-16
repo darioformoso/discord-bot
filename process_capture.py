@@ -15,7 +15,12 @@ import time
 
 import numpy as np
 import psutil
-from proctap import ProcTap, StreamConfig
+from proctap import StreamConfig
+
+try:  # newer proc-tap versions
+    from proctap import ProcessAudioTap as ProcTap
+except ImportError:  # older versions
+    from proctap import ProcTap
 
 RATE = 48000
 BLOCK = RATE // 50                 # 20 ms of frames
@@ -174,12 +179,20 @@ class ProcessCapture:
             self.app_names = new
 
     def _make_callback(self, pid):
-        def on_data(pcm: bytes, frames: int):
+        def on_data(pcm: bytes, frames: int = 0):
+            if not pcm:
+                return
+            # Normalise to float32 stereo. proc-tap versions differ: 8 bytes/frame means
+            # float32 stereo, 4 bytes/frame means int16 stereo.
+            if frames and len(pcm) // frames == 4:
+                data = (np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768).tobytes()
+            else:
+                data = pcm
             with self._lock:
                 buf = self._bufs.get(pid)
                 if buf is None:
                     return
-                buf.extend(pcm)
+                buf.extend(data)
                 if len(buf) > MAX_BUFFER_BYTES:
                     del buf[: len(buf) - MAX_BUFFER_BYTES]
         return on_data
